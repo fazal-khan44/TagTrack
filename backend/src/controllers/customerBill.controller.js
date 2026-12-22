@@ -1,0 +1,331 @@
+import PDFDocument from 'pdfkit';
+import { z } from 'zod';
+import { CustomerBill } from '../models/CustomerBill.js';
+import { Item } from '../models/Item.js';
+import { Product } from '../models/Product.js';
+import { Sale } from '../models/Sale.js';
+import { AppError, asyncHandler } from '../utils/errors.js';
+import { logAudit } from '../middleware/audit.js';
+import { isBrevoConfigured, sendEmail } from '../services/email.service.js';
+
+export const createCustomerBillSchema = z.object({
+  customerName: z.string().trim().max(120).optional().default('Walk-in Customer'),
+  customerEmail: z.string().trim().email('Invalid email').or(z.literal('')).optional().default(''),
+  customerPhone: z.string().trim().max(30).optional().default(''),
+  paymentMethod: z.enum(['CASH', 'UPI', 'CARD', 'OTHER']).optional().default('CASH'),
+  discount: z.coerce.number().min(0).optional().default(0),
+  taxPercent: z.coerce.number().min(0).max(100).optional().default(0),
+  items: z
+    .array(
+      z.object({
+        productId: z.string().trim().min(1),
+        quantity: z.coerce.number().int().min(1).max(100),
+        unitPrice: z.coerce.number().min(0),
+        preferredItemId: z.string().trim().optional(),
+        soldMethod: z.enum(['QR', 'BARCODE', 'AI', 'SEARCH']).optional().default('SEARCH'),
+      })
+    )
+    .min(1, 'Add at least one item to the bill')
+    .max(50),
+});
+
+export const emailCustomerBillSchema = z.object({
+  email: z.string().trim().email('Valid customer email is required'),
+});
+
+async function generateBillNumber() {
+  const year = new Date().getFullYear();
+  const count = await CustomerBill.countDocuments();
+  return `BILL-${year}-${String(count + 1).padStart(4, '0')}`;
+}
+
+export function buildCustomerBillPdfBuffer(bill, shop) {
+  return new Promise((resolve, reject) => {
+    const doc = new PDFDocument({ margin: 48, size: 'A4' });
+    const chunks = [];
+    doc.on('data', (chunk) => chunks.push(chunk));
+    doc.on('end', () => resolve(Buffer.concat(chunks)));
+    doc.on('error', reject);
+
+    const cur = bill.currency || shop?.currency || 'INR';
+    const money = (n) => `${cur} ${Number(n || 0).toFixed(2)}`;
+
+    // Header
+    doc.fontSize(20).fillColor('#111111').text(shop?.name || 'TagTrack Store', { continued: false });
+    doc.fontSize(9).fillColor('#555555');
+    if (shop?.address) doc.text(shop.address);
+    if (shop?.phone) doc.text(`Phone: ${shop.phone}`);
+    doc.moveDown(0.8);
+
+    doc.fontSize(14).fillColor('#111111').text(`TAX INVOICE / BILL: ${bill.billNumber}`);
+    doc.fontSize(10).fillColor('#555555').text(`Date: ${new Date(bill.createdAt || Date.now()).toLocaleString('en-IN')}`);
+    doc.text(`Payment: ${bill.paymentMethod || 'CASH'}`);
+    doc.moveDown(0.6);
+
+    doc.fontSize(10).fillColor('#111111').text(`Billed To: ${bill.customerName || 'Walk-in Customer'}`);
+    if (bill.customerPhone) doc.fillColor('#555555').text(`Phone: ${bill.customerPhone}`);
+    if (bill.customerEmail) doc.fillColor('#555555').text(`Email: ${bill.customerEmail}`);
+    doc.moveDown(1);
+
+    // Table header
+    const tableTop = doc.y;
+    doc.fontSize(9).fillColor('#111111');
+    doc.text('Item', 48, tableTop, { width: 230 });
+    doc.text('Qty', 290, tableTop, { width: 50, align: 'right' });
+    doc.text('Rate', 350, tableTop, { width: 90, align: 'right' });
+    doc.text('Amount', 450, tableTop, { width: 95, align: 'right' });
+    doc.moveTo(48, tableTop + 14).lineTo(545, tableTop + 14).strokeColor('#cccccc').stroke();
+
+    let y = tableTop + 22;
+    for (const line of bill.items || []) {
+      doc.fillColor('#111111').fontSize(9.5).text(line.productName, 48, y, { width: 230 });
+      if (line.unitCodes?.length) {
+        doc.fillColor('#777777').fontSize(7.5).text(`Units: ${line.unitCodes.slice(0, 4).join(', ')}${line.unitCodes.length > 4 ? '…' : ''}`, 48, y + 12, { width: 230 });
+      }
+      doc.fillColor('#111111').fontSize(9.5).text(String(line.quantity), 290, y, { width: 50, align: 'right' });
+      doc.text(money(line.unitPrice), 350, y, { width: 90, align: 'right' });
+      doc.text(money(line.lineTotal), 450, y, { width: 95, align: 'right' });
+      y += line.unitCodes?.length ? 28 : 20;
+    }
+
+    doc.moveTo(48, y + 4).lineTo(545, y + 4).strokeColor('#cccccc').stroke();
+    y += 14;
+
+    const addTotalRow = (label, value, bold = false) => {
+      doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(bold ? 12 : 9.5).fillColor('#111111');
+      doc.text(label, 330, y, { width: 110, align: 'right' });
+      doc.text(money(value), 450, y, { width: 95, align: 'right' });
+      y += bold ? 20 : 15;
+    };
+
+    addTotalRow('Subtotal:', bill.subtotal);
+    if (bill.discount > 0) addTotalRow('Discount:', -bill.discount);
+    if (bill.taxPercent > 0) addTotalRow(`Tax (${bill.taxPercent}%):`, bill.taxAmount);
+    addTotalRow('Total:', bill.totalAmount, true);
+
+    doc.font('Helvetica').fontSize(8.5).fillColor('#777777').text('Thank you for shopping with us! Generated by TagTrack.', 48, y + 28, { align: 'center', width: 497 });
+    doc.end();
+  });
+}
+
+export const createCustomerBill = asyncHandler(async (req, res) => {
+  const {
+    customerName = 'Walk-in Customer',
+    customerEmail = '',
+    customerPhone = '',
+    paymentMethod = 'CASH',
+    discount = 0,
+    taxPercent = 0,
+    items: requestedLines,
+  } = req.body;
+
+  // 1) Pre-check stock for every requested line item before mutating
+  const productMap = new Map();
+  for (const line of requestedLines) {
+    const product = await Product.findOne({ _id: line.productId, shopId: req.shopId }).lean();
+    if (!product) {
+      throw new AppError('One of the selected products was not found.', 404, 'PRODUCT_NOT_FOUND');
+    }
+    const inStock = await Item.countDocuments({
+      shopId: req.shopId,
+      productId: product._id,
+      status: 'IN_STOCK',
+    });
+    const prevNeeded = requestedLines
+      .filter((l) => l.productId === line.productId)
+      .reduce((s, l) => s + l.quantity, 0);
+    if (inStock < prevNeeded) {
+      throw new AppError(
+        `Insufficient stock for "${product.name}". Available: ${inStock}, requested: ${prevNeeded}.`,
+        409,
+        'INSUFFICIENT_STOCK'
+      );
+    }
+    productMap.set(line.productId, product);
+  }
+
+  // 2) Atomically sell each unit and record Sale entries
+  const now = new Date();
+  const billLines = [];
+  let subtotal = 0;
+
+  for (const line of requestedLines) {
+    const product = productMap.get(line.productId);
+    const unitCodes = [];
+    const saleIds = [];
+
+    for (let i = 0; i < line.quantity; i += 1) {
+      const query = { shopId: req.shopId, productId: product._id, status: 'IN_STOCK' };
+      if (i === 0 && line.preferredItemId) {
+        query._id = line.preferredItemId;
+      }
+
+      const soldItem = await Item.findOneAndUpdate(
+        query,
+        {
+          $set: {
+            status: 'SOLD',
+            soldAt: now,
+            soldBy: req.auth.userId,
+            sellingPrice: line.unitPrice,
+          },
+        },
+        { new: true }
+      );
+
+      if (!soldItem) {
+        throw new AppError(
+          `Stock changed while creating bill for "${product.name}". Please retry.`,
+          409,
+          'CONCURRENT_STOCK_CONFLICT'
+        );
+      }
+
+      await Product.updateOne(
+        { _id: product._id, shopId: req.shopId },
+        { $inc: { soldCount: 1, inStockCount: -1 } }
+      );
+
+      const sale = await Sale.create({
+        shopId: req.shopId,
+        itemId: soldItem._id,
+        productId: product._id,
+        productNameSnapshot: product.name,
+        uniqueCodeSnapshot: soldItem.uniqueCode,
+        soldPrice: line.unitPrice,
+        costPriceSnapshot: soldItem.costPrice || product.costPrice || 0,
+        soldMethod: line.soldMethod || 'SEARCH',
+        soldBy: req.auth.userId,
+        soldAt: now,
+        status: 'COMPLETED',
+      });
+
+      await Item.updateOne({ _id: soldItem._id }, { $set: { activeSaleId: sale._id } });
+      unitCodes.push(soldItem.uniqueCode);
+      saleIds.push(sale._id);
+    }
+
+    const lineTotal = line.quantity * line.unitPrice;
+    subtotal += lineTotal;
+    billLines.push({
+      productId: product._id,
+      productName: product.name,
+      quantity: line.quantity,
+      unitPrice: line.unitPrice,
+      lineTotal,
+      unitCodes,
+      saleIds,
+    });
+  }
+
+  const safeDiscount = Math.min(subtotal, Math.max(0, Number(discount) || 0));
+  const taxable = Math.max(0, subtotal - safeDiscount);
+  const taxAmount = Math.round(taxable * (Number(taxPercent) || 0)) / 100;
+  const totalAmount = taxable + taxAmount;
+
+  const bill = await CustomerBill.create({
+    shopId: req.shopId,
+    billNumber: await generateBillNumber(),
+    customerName: customerName || 'Walk-in Customer',
+    customerEmail: customerEmail || '',
+    customerPhone: customerPhone || '',
+    items: billLines,
+    subtotal,
+    discount: safeDiscount,
+    taxPercent: Number(taxPercent) || 0,
+    taxAmount,
+    totalAmount,
+    currency: req.shop?.currency || 'INR',
+    paymentMethod,
+    soldMethod: requestedLines[0]?.soldMethod || 'SEARCH',
+    createdBy: req.auth.userId,
+  });
+
+  await logAudit({
+    shopId: req.shopId,
+    actorId: req.auth.userId,
+    actorRole: req.auth.role,
+    action: 'CUSTOMER_BILL_CREATED',
+    entityType: 'CustomerBill',
+    entityId: bill._id,
+    metadata: { billNumber: bill.billNumber, itemCount: billLines.length, totalAmount },
+    ip: req.ip,
+  });
+
+  res.status(201).json({ bill });
+});
+
+export const listCustomerBills = asyncHandler(async (req, res) => {
+  const bills = await CustomerBill.find({ shopId: req.shopId })
+    .sort({ createdAt: -1 })
+    .limit(50)
+    .populate('createdBy', 'name role')
+    .lean();
+  res.json({ bills });
+});
+
+export const getCustomerBillById = asyncHandler(async (req, res) => {
+  const bill = await CustomerBill.findOne({ _id: req.params.id, shopId: req.shopId })
+    .populate('createdBy', 'name role')
+    .lean();
+  if (!bill) throw new AppError('Bill not found', 404, 'BILL_NOT_FOUND');
+  res.json({ bill });
+});
+
+export const downloadCustomerBillPdf = asyncHandler(async (req, res) => {
+  const bill = await CustomerBill.findOne({ _id: req.params.id, shopId: req.shopId }).lean();
+  if (!bill) throw new AppError('Bill not found', 404, 'BILL_NOT_FOUND');
+
+  const pdfBuffer = await buildCustomerBillPdfBuffer(bill, req.shop);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `attachment; filename="${bill.billNumber}.pdf"`);
+  res.send(pdfBuffer);
+});
+
+export const emailCustomerBillPdf = asyncHandler(async (req, res) => {
+  const { email } = req.body;
+  const bill = await CustomerBill.findOne({ _id: req.params.id, shopId: req.shopId });
+  if (!bill) throw new AppError('Bill not found', 404, 'BILL_NOT_FOUND');
+
+  const pdfBuffer = await buildCustomerBillPdfBuffer(bill, req.shop);
+  bill.customerEmail = email;
+  bill.emailedAt = new Date();
+  await bill.save();
+
+  let deliveryMode = 'preview';
+
+  if (isBrevoConfigured()) {
+    try {
+      await sendEmail({
+        to: email,
+        subject: `Invoice ${bill.billNumber} from ${req.shop?.name || 'TagTrack'}`,
+        text: `Thank you for shopping with ${req.shop?.name || 'TagTrack'}. Please find your PDF bill (${bill.billNumber}) attached.`,
+        attachments: [{ filename: `${bill.billNumber}.pdf`, content: pdfBuffer }],
+      });
+      deliveryMode = 'brevo';
+    } catch (err) {
+      throw new AppError(`Failed to send email: ${err.message}`, 502, 'EMAIL_SEND_FAILED');
+    }
+  }
+
+  await logAudit({
+    shopId: req.shopId,
+    actorId: req.auth.userId,
+    actorRole: req.auth.role,
+    action: 'CUSTOMER_BILL_EMAILED',
+    entityType: 'CustomerBill',
+    entityId: bill._id,
+    metadata: { email, billNumber: bill.billNumber, deliveryMode },
+    ip: req.ip,
+  });
+
+  res.json({
+    ok: true,
+    deliveryMode,
+    bill,
+    message:
+      deliveryMode === 'brevo'
+        ? `PDF bill sent to ${email} via Brevo.`
+        : `PDF bill prepared for ${email} (add BREVO_API_KEY and BREVO_SENDER_EMAIL in backend/.env for live email delivery).`,
+  });
+});

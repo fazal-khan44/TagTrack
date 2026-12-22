@@ -1,0 +1,54 @@
+/* ============================================================================
+   TagTrack Minimal Light Theme Token System
+   Off-white #E8E6DF, black text & pill buttons, orange #F26A21 accent
+   ============================================================================ */
+
+:root,
+[data-theme='light'] {
+  --bg-canvas: #e8e6df;
+  --bg-canvas-accent: #e8e6df;
+  --bg-surface: #efede7;
+  --bg-elevated: #ffffff;
+  --bg-glass: #f4f2ec;
+  --bg-sidebar: #e8e6df;
+  --bg-topbar: rgba(232, 230, 223, 0.92);
+  --bg-pill-track: rgba(17, 17, 17, 0.06);
+  --bg-pill-active: #111111;
+
+  --text-primary: #111111;
+  --text-secondary: #5c5952;
+  --text-muted: #7c786f;
+  --text-on-primary: #ffffff;
+  --text-on-accent: #ffffff;
+
+  --accent: #f26a21;
+  --accent-soft: rgba(242, 106, 33, 0.12);
+  --accent-hover: #d95a16;
+
+  --btn-primary-bg: #111111;
+  --btn-primary-hover: #2a2a2a;
+  --btn-primary-text: #ffffff;
+  --btn-secondary-bg: transparent;
+  --btn-secondary-border: rgba(17, 17, 17, 0.2);
+
+  --border-subtle: rgba(17, 17, 17, 0.11);
+  --border-strong: rgba(17, 17, 17, 0.22);
+
+  --radius-panel: 8px;
+  --radius-card: 6px;
+  --radius-input: 8px;
+  --radius-pill: 9999px;
+
+  --shadow-panel: none;
+  --shadow-card: none;
+  --shadow-accent: none;
+  --backdrop-blur: none;
+  --backdrop-blur-mobile: none;
+
+  --status-success: #166534;
+  --status-success-bg: rgba(22, 101, 52, 0.1);
+  --status-warning: #b45309;
+  --status-warning-bg: rgba(180, 83, 9, 0.12);
+  --status-danger: #b91c1c;
+  --status-danger-bg: rgba(185, 28, 28, 0.1);
+}
