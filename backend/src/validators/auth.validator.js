@@ -11,7 +11,14 @@ export const strongPasswordSchema = z
 
 export const sendOtpSchema = z.object({
   email: z.string().trim().email('Valid email is required').toLowerCase(),
-  purpose: z.enum(['SIGNUP', 'STAFF_CREATE']).default('SIGNUP'),
+  purpose: z.enum(['SIGNUP', 'STAFF_CREATE', 'PASSWORD_RESET']).default('SIGNUP'),
+});
+
+export const resetPasswordSchema = z.object({
+  email: z.string().trim().email('Valid email is required').toLowerCase(),
+  otp: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit OTP sent to your email'),
+  newPassword: strongPasswordSchema,
+  expectedRole: z.enum(['ADMIN', 'STAFF']).optional(),
 });
 
 export const signupSchema = z.object({

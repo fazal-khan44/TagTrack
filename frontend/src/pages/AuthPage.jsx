@@ -47,6 +47,7 @@ export function AuthPage({ mode = 'login' }) {
 
   // Separate login portals: ADMIN (shop owner) vs STAFF (cashier/seller)
   const [loginRole, setLoginRole] = useState('ADMIN');
+  const [forgotMode, setForgotMode] = useState(false);
 
   const [form, setForm] = useState({
     shopName: '',
@@ -80,7 +81,7 @@ export function AuthPage({ mode = 'login' }) {
     try {
       const res = await api.post('/auth/send-otp', {
         email: form.email.trim(),
-        purpose: 'SIGNUP',
+        purpose: forgotMode ? 'PASSWORD_RESET' : 'SIGNUP',
       });
       setOtpSent(true);
       setOtpMsg(
@@ -102,6 +103,20 @@ export function AuthPage({ mode = 'login' }) {
     setFieldErrors({});
 
     try {
+      if (forgotMode && !isSignup) {
+        const res = await api.post('/auth/reset-password', {
+          email: form.email.trim(),
+          otp: form.otp.trim(),
+          newPassword: form.password,
+          expectedRole: loginRole,
+        });
+        setForgotMode(false);
+        setOtpSent(false);
+        setForm((prev) => ({ ...prev, otp: '', password: '' }));
+        setOtpMsg(res.message || 'Password reset successfully. Please sign in.');
+        return;
+      }
+
       const data = isSignup
         ? await signup(form)
         : await login({
@@ -125,6 +140,7 @@ export function AuthPage({ mode = 'login' }) {
   };
 
   const isPasswordStrong = getPasswordChecks(form.password).every((c) => c.ok);
+  const showOtpFields = isSignup || forgotMode;
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -142,10 +158,20 @@ export function AuthPage({ mode = 'login' }) {
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
         <div className="w-full max-w-md sl-panel p-6 sm:p-8 space-y-6">
           <div className="space-y-2">
-            <Eyebrow>{isSignup ? 'Admin / Shop Registration Only' : 'Sign In Portal'}</Eyebrow>
+            <Eyebrow>
+              {isSignup
+                ? 'Admin / Shop Registration Only'
+                : forgotMode
+                ? 'Password Recovery'
+                : 'Sign In Portal'}
+            </Eyebrow>
             <h1 className="font-display text-2xl sm:text-3xl font-bold">
               {isSignup
                 ? 'Create your shop'
+                : forgotMode
+                ? loginRole === 'STAFF'
+                  ? 'Reset Staff Password'
+                  : 'Reset Admin Password'
                 : loginRole === 'STAFF'
                 ? 'Staff Login'
                 : 'Admin / Shop Login'}
@@ -153,6 +179,8 @@ export function AuthPage({ mode = 'login' }) {
             <p className="text-sm text-[var(--text-secondary)]">
               {isSignup
                 ? 'Verify your email with OTP to start your 14-day free trial. Staff cannot sign up here.'
+                : forgotMode
+                ? 'Enter your registered email to receive a 6-digit OTP and set a new strong password.'
                 : loginRole === 'STAFF'
                 ? 'Use the email & password created by your shop admin.'
                 : 'Manage your shop inventory, billing, staff & reports.'}
@@ -172,6 +200,9 @@ export function AuthPage({ mode = 'login' }) {
                   onClick={() => {
                     setLoginRole(id);
                     setError('');
+                    setOtpMsg('');
+                    setOtpSent(false);
+                    setFieldErrors({});
                   }}
                   className={cn(
                     'min-h-[42px] rounded-full text-xs sm:text-sm font-medium inline-flex items-center justify-center gap-1.5 transition-all cursor-pointer',
@@ -222,7 +253,7 @@ export function AuthPage({ mode = 'login' }) {
               </>
             )}
 
-            <div className={isSignup ? 'flex items-end gap-2' : ''}>
+            <div className={showOtpFields ? 'flex items-end gap-2' : ''}>
               <div className="flex-1">
                 <Input
                   label="Email address"
@@ -235,7 +266,7 @@ export function AuthPage({ mode = 'login' }) {
                   required
                 />
               </div>
-              {isSignup && (
+              {showOtpFields && (
                 <Button
                   type="button"
                   variant="secondary"
@@ -249,7 +280,7 @@ export function AuthPage({ mode = 'login' }) {
               )}
             </div>
 
-            {isSignup && (
+            {showOtpFields && (
               <Input
                 label="Email Verification OTP (6 digits)"
                 name="otp"
@@ -277,27 +308,49 @@ export function AuthPage({ mode = 'login' }) {
 
             <div>
               <Input
-                label="Password"
+                label={forgotMode && !isSignup ? 'New password' : 'Password'}
                 name="password"
                 type="password"
-                placeholder={isSignup ? 'Create a strong password' : 'Enter your password'}
+                placeholder={
+                  showOtpFields ? 'Create a strong password' : 'Enter your password'
+                }
                 value={form.password}
                 onChange={handleChange}
-                error={fieldErrors.password?.[0]}
+                error={fieldErrors.password?.[0] || fieldErrors.newPassword?.[0]}
                 required
               />
-              {isSignup && <PasswordStrengthChecklist password={form.password} />}
+              {showOtpFields && <PasswordStrengthChecklist password={form.password} />}
+              {!isSignup && !forgotMode && (
+                <div className="flex justify-end pt-1.5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotMode(true);
+                      setError('');
+                      setOtpMsg('');
+                      setOtpSent(false);
+                      setFieldErrors({});
+                      setForm((prev) => ({ ...prev, otp: '', password: '' }));
+                    }}
+                    className="text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              )}
             </div>
 
             <Button
               type="submit"
               loading={submitting}
-              disabled={isSignup && !isPasswordStrong}
+              disabled={showOtpFields && !isPasswordStrong}
               className="w-full"
               size="lg"
             >
               {isSignup
                 ? 'Verify & Create Shop'
+                : forgotMode
+                ? 'Verify OTP & Reset Password'
                 : loginRole === 'STAFF'
                 ? 'Sign in as Staff'
                 : 'Sign in as Admin'}
@@ -312,6 +365,21 @@ export function AuthPage({ mode = 'login' }) {
                   Sign in
                 </Link>
               </>
+            ) : forgotMode ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setForgotMode(false);
+                  setError('');
+                  setOtpMsg('');
+                  setOtpSent(false);
+                  setFieldErrors({});
+                  setForm((prev) => ({ ...prev, otp: '', password: '' }));
+                }}
+                className="font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+              >
+                Back to {loginRole === 'STAFF' ? 'Staff' : 'Admin / Shop'} Login
+              </button>
             ) : loginRole === 'ADMIN' ? (
               <>
                 New shop owner?{' '}

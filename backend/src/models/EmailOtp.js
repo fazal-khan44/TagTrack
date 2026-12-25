@@ -3,7 +3,7 @@ import mongoose from 'mongoose';
 const emailOtpSchema = new mongoose.Schema(
   {
     email: { type: String, required: true, lowercase: true, trim: true },
-    purpose: { type: String, enum: ['SIGNUP', 'STAFF_CREATE'], required: true },
+    purpose: { type: String, enum: ['SIGNUP', 'STAFF_CREATE', 'PASSWORD_RESET'], required: true },
     otpHash: { type: String, required: true },
     expiresAt: { type: Date, required: true },
     consumedAt: { type: Date, default: null },

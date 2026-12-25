@@ -42,7 +42,12 @@ export async function verifyAndConsumeOtp({ email, purpose, otp }) {
 export const sendOtp = asyncHandler(async (req, res) => {
   const { email, purpose = 'SIGNUP' } = req.body;
   const existingUser = await User.findOne({ email });
-  if (existingUser) {
+
+  if (purpose === 'PASSWORD_RESET') {
+    if (!existingUser || !existingUser.isActive) {
+      throw new AppError('No active account found with this email address.', 404, 'USER_NOT_FOUND');
+    }
+  } else if (existingUser) {
     throw new AppError('An account with this email already exists.', 409, 'EMAIL_EXISTS');
   }
 
@@ -63,15 +68,19 @@ export const sendOtp = asyncHandler(async (req, res) => {
   });
 
   const subject =
-    purpose === 'STAFF_CREATE'
+    purpose === 'PASSWORD_RESET'
+      ? 'TagTrack Password Reset OTP'
+      : purpose === 'STAFF_CREATE'
       ? 'TagTrack Staff Email Verification OTP'
       : 'TagTrack Shop Admin Signup OTP';
-  const text = `Your TagTrack verification OTP is ${code}. It expires in 10 minutes. If you did not request this, ignore this email.`;
-  const html = `<div style="font-family:Arial,sans-serif;padding:20px;color:#111"><h2 style="margin:0 0 8px">TagTrack Verification</h2><p style="margin:0 0 16px;color:#555">${
-    purpose === 'STAFF_CREATE'
+  const descriptionText =
+    purpose === 'PASSWORD_RESET'
+      ? 'Use this code to reset your TagTrack account password:'
+      : purpose === 'STAFF_CREATE'
       ? 'Use this code to verify your new staff account email:'
-      : 'Use this code to verify your email and create your shop:'
-  }</p><div style="display:inline-block;padding:12px 24px;font-size:24px;font-weight:700;letter-spacing:6px;background:#E8E6DF;border-radius:8px">${code}</div><p style="margin:16px 0 0;font-size:12px;color:#777">This code expires in 10 minutes.</p></div>`;
+      : 'Use this code to verify your email and create your shop:';
+  const text = `Your TagTrack verification OTP is ${code}. It expires in 10 minutes. If you did not request this, ignore this email.`;
+  const html = `<div style="font-family:Arial,sans-serif;padding:20px;color:#111"><h2 style="margin:0 0 8px">TagTrack Verification</h2><p style="margin:0 0 16px;color:#555">${descriptionText}</p><div style="display:inline-block;padding:12px 24px;font-size:24px;font-weight:700;letter-spacing:6px;background:#E8E6DF;border-radius:8px">${code}</div><p style="margin:16px 0 0;font-size:12px;color:#777">This code expires in 10 minutes.</p></div>`;
 
   let deliveryMode = 'preview';
   if (isBrevoConfigured()) {
@@ -331,4 +340,43 @@ export const updatePreferences = asyncHandler(async (req, res) => {
   req.user.themePreference = req.body.themePreference;
   await req.user.save();
   res.json({ user: req.user.toSafeJSON() });
+});
+
+export const resetPassword = asyncHandler(async (req, res) => {
+  const { email, otp, newPassword, expectedRole } = req.body;
+  const user = await User.findOne({ email });
+  if (!user || !user.isActive) {
+    throw new AppError('No active account found with this email address.', 404, 'USER_NOT_FOUND');
+  }
+
+  if (expectedRole === 'STAFF' && user.role !== 'STAFF') {
+    throw new AppError('This account is an Admin account. Please reset from Admin / Shop Login.', 403, 'WRONG_LOGIN_PORTAL');
+  }
+  if (expectedRole === 'ADMIN' && user.role === 'STAFF') {
+    throw new AppError('This account is a Staff account. Please switch to Staff Login to reset.', 403, 'WRONG_LOGIN_PORTAL');
+  }
+
+  await verifyAndConsumeOtp({ email, purpose: 'PASSWORD_RESET', otp });
+
+  user.passwordHash = await bcrypt.hash(newPassword, 12);
+  await user.save();
+
+  // Revoke all existing refresh tokens so old sessions must sign in with the new password
+  await RefreshToken.updateMany(
+    { userId: user._id, revokedAt: null },
+    { $set: { revokedAt: new Date() } }
+  );
+
+  await logAudit({
+    shopId: user.shopId,
+    actorId: user._id,
+    actorRole: user.role,
+    action: 'PASSWORD_RESET',
+    entityType: 'User',
+    entityId: user._id,
+    metadata: { email },
+    ip: req.ip,
+  });
+
+  res.json({ ok: true, message: 'Password reset successfully. You can now sign in with your new password.' });
 });
