@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { NavLink, useNavigate } from 'react-router-dom';
-import { LogOut, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
+import { LogOut, Menu, PanelLeftClose, PanelLeftOpen, Search } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { Badge } from '../ui/Badge.jsx';
+import { BottomSheet } from '../ui/BottomSheet.jsx';
 import { mobileNavItems, navItems } from './navConfig.js';
 import { cn } from '../../lib/utils.js';
 
@@ -19,6 +20,8 @@ export function AppShell({ children, title, subtitle, actions }) {
       return false;
     }
   });
+
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const toggleSidebar = () => {
     setCollapsed((prev) => {
@@ -166,11 +169,29 @@ export function AppShell({ children, title, subtitle, actions }) {
                 type="button"
                 onClick={() => navigate('/inventory')}
                 aria-label="Search inventory"
+                className="sm:hidden w-10 h-10 rounded-full flex items-center justify-center text-[var(--text-secondary)] bg-[var(--bg-pill-track)] border border-[var(--border-subtle)] cursor-pointer shrink-0"
+              >
+                <Search className="w-4 h-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/inventory')}
+                aria-label="Search inventory"
                 className="hidden sm:flex min-h-[44px] items-center gap-2 rounded-full px-4 text-xs text-[var(--text-secondary)] bg-[var(--bg-pill-track)] border border-[var(--border-subtle)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
               >
                 <Search className="w-3.5 h-3.5" />
                 <span>Search stock...</span>
               </button>
+              {user?.role === 'SUPER_ADMIN' && (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  aria-label="Sign out"
+                  className="md:hidden w-10 h-10 rounded-full flex items-center justify-center text-[var(--status-danger)] bg-[var(--status-danger-bg)] cursor-pointer shrink-0"
+                >
+                  <LogOut className="w-4 h-4" />
+                </button>
+              )}
               <div
                 title={`${user?.name} (${user?.role})`}
                 className="w-9 h-9 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-subtle)] flex items-center justify-center text-xs font-semibold text-[var(--text-primary)] shrink-0"
@@ -201,27 +222,89 @@ export function AppShell({ children, title, subtitle, actions }) {
           className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-[68px] px-2 flex items-center justify-around border-t border-[var(--border-subtle)] bg-[var(--bg-topbar)] backdrop-blur-md"
           style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
         >
-          {mobileNavItems.map(({ to, label, icon: Icon, isCenter }) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) =>
-                cn(
-                  'flex flex-col items-center justify-center min-w-[56px] min-h-[44px] gap-0.5 text-[10px] font-medium transition-all',
-                  isCenter
-                    ? '-mt-6 w-14 h-14 rounded-full bg-[var(--accent)] text-white shadow-[var(--shadow-accent)] border-4 border-[var(--bg-canvas)]'
-                    : isActive
-                    ? 'text-[var(--accent)]'
-                    : 'text-[var(--text-secondary)]'
-                )
-              }
-            >
-              <Icon className={isCenter ? 'w-5 h-5' : 'w-4 h-4'} />
-              {!isCenter && <span>{label}</span>}
-            </NavLink>
-          ))}
+          {mobileNavItems.map(({ to, label, icon: Icon, isCenter }) =>
+            label === 'More' ? (
+              <button
+                key="more-menu"
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="flex flex-col items-center justify-center min-w-[56px] min-h-[44px] gap-0.5 text-[10px] font-medium text-[var(--text-secondary)] cursor-pointer"
+              >
+                <Menu className="w-4 h-4" />
+                <span>More</span>
+              </button>
+            ) : (
+              <NavLink
+                key={to}
+                to={to}
+                className={({ isActive }) =>
+                  cn(
+                    'flex flex-col items-center justify-center min-w-[56px] min-h-[44px] gap-0.5 text-[10px] font-medium transition-all',
+                    isCenter
+                      ? '-mt-6 w-14 h-14 rounded-full bg-[var(--accent)] text-white shadow-[var(--shadow-accent)] border-4 border-[var(--bg-canvas)]'
+                      : isActive
+                      ? 'text-[var(--accent)]'
+                      : 'text-[var(--text-secondary)]'
+                  )
+                }
+              >
+                <Icon className={isCenter ? 'w-5 h-5' : 'w-4 h-4'} />
+                {!isCenter && <span>{label}</span>}
+              </NavLink>
+            )
+          )}
         </nav>
       )}
+
+      {/* Phone "More" Menu Sheet — exposes ALL role-permitted pages + Sign out */}
+      <BottomSheet
+        open={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        title={shop?.name || 'Menu'}
+      >
+        <div className="space-y-3">
+          <div className="flex items-center justify-between px-3 py-2.5 rounded-[var(--radius-input)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs">
+            <div className="min-w-0">
+              <p className="font-semibold text-sm truncate">{user?.name}</p>
+              <p className="text-[var(--text-muted)] truncate">{user?.email}</p>
+            </div>
+            <Badge tone="accent">{user?.role}</Badge>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            {visibleNav.map(({ to, label, icon: Icon }) => (
+              <NavLink
+                key={to}
+                to={to}
+                onClick={() => setMobileMenuOpen(false)}
+                className={({ isActive }) =>
+                  cn(
+                    'min-h-[48px] px-3.5 rounded-[var(--radius-input)] border text-sm font-medium flex items-center gap-2.5 transition-colors',
+                    isActive
+                      ? 'bg-[var(--bg-pill-active)] text-white border-transparent'
+                      : 'bg-[var(--bg-elevated)] text-[var(--text-primary)] border-[var(--border-subtle)]'
+                  )
+                }
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="truncate">{label}</span>
+              </NavLink>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              handleLogout();
+            }}
+            className="w-full min-h-[44px] px-4 rounded-full text-sm font-medium flex items-center justify-center gap-2 bg-[var(--status-danger-bg)] text-[var(--status-danger)] cursor-pointer mt-2"
+          >
+            <LogOut className="w-4 h-4" />
+            Sign out
+          </button>
+        </div>
+      </BottomSheet>
     </div>
   );
 }

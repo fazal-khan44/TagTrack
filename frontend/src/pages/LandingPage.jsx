@@ -227,14 +227,22 @@ export function LandingPage() {
             </Link>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <Link to="/pricing" className="md:hidden">
+              <Button variant="ghost" size="sm" className="px-2.5 text-xs">
+                Pricing
+              </Button>
+            </Link>
             <Link to="/login">
-              <Button variant="ghost" size="sm">
+              <Button variant="ghost" size="sm" className="px-3 sm:px-4">
                 Log in
               </Button>
             </Link>
-            <Link to="/signup" className="hidden sm:inline-flex">
-              <Button size="sm">Start Free Trial</Button>
+            <Link to="/signup">
+              <Button size="sm" className="px-3 sm:px-4">
+                <span className="sm:hidden">Start</span>
+                <span className="hidden sm:inline">Start Free Trial</span>
+              </Button>
             </Link>
           </div>
         </div>

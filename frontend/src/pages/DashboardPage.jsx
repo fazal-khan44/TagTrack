@@ -39,6 +39,14 @@ export async function downloadExportFile(endpoint, filename) {
   URL.revokeObjectURL(url);
 }
 
+function formatCompactAxis(val) {
+  const n = Number(val || 0);
+  if (n >= 10_000_000) return `${(n / 10_000_000).toFixed(1).replace(/\.0$/, '')}Cr`;
+  if (n >= 100_000) return `${(n / 100_000).toFixed(1).replace(/\.0$/, '')}L`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1).replace(/\.0$/, '')}K`;
+  return String(n);
+}
+
 export function DashboardPage() {
   const { user, shop } = useAuth();
   const currency = shop?.currency || 'INR';
@@ -63,12 +71,14 @@ export function DashboardPage() {
       subtitle={`${shop?.name || 'Your Shop'} · Live overview`}
       actions={
         <>
-          <Link to="/add-product">
-            <Button variant="secondary" size="sm">
-              <PlusSquare className="w-4 h-4" />
-              Add Product
-            </Button>
-          </Link>
+          {isAdmin && (
+            <Link to="/add-product">
+              <Button variant="secondary" size="sm">
+                <PlusSquare className="w-4 h-4" />
+                Add Product
+              </Button>
+            </Link>
+          )}
           <Link to="/sell">
             <Button size="sm">
               <ScanLine className="w-4 h-4" />
@@ -84,42 +94,44 @@ export function DashboardPage() {
       {!isLoading && !error && (
         <div className="space-y-6">
           {/* KPI Strip — financial KPIs (Stock Value & Today's Sales) hidden from sellers/STAFF */}
-          <div className={cn('grid grid-cols-1 gap-4', isAdmin ? 'sm:grid-cols-2 lg:grid-cols-4' : 'sm:grid-cols-2')}>
-            <Card>
+          <div className={cn('grid grid-cols-1 gap-4', isAdmin ? 'sm:grid-cols-2 xl:grid-cols-4' : 'sm:grid-cols-2')}>
+            <Card className="min-w-0 overflow-hidden">
               <Eyebrow>Units In Stock</Eyebrow>
-              <p className="font-display text-3xl font-bold mt-2">{kpis.totalStockUnits ?? 0}</p>
+              <p className="font-display text-2xl sm:text-3xl font-bold mt-2 tabular-nums break-words">
+                {Number(kpis.totalStockUnits ?? 0).toLocaleString('en-IN')}
+              </p>
               <p className="text-xs text-[var(--text-muted)] mt-1">
                 {kpis.totalProducts ?? 0} catalog products
               </p>
             </Card>
 
             {isAdmin && (
-              <Card>
+              <Card className="min-w-0 overflow-hidden">
                 <Eyebrow>Stock Value</Eyebrow>
-                <p className="font-display text-3xl font-bold mt-2">
+                <p className="font-display text-xl sm:text-2xl font-bold mt-2 tabular-nums break-words leading-tight">
                   {formatCurrency(kpis.totalStockRetailValue ?? 0, currency)}
                 </p>
-                <p className="text-xs text-[var(--text-muted)] mt-1">
+                <p className="text-xs text-[var(--text-muted)] mt-1 break-words tabular-nums">
                   Cost: {formatCurrency(kpis.totalStockCostValue ?? 0, currency)}
                 </p>
               </Card>
             )}
 
             {isAdmin && (
-              <Card className="border-[var(--accent)]/40 bg-[var(--accent-soft)]">
+              <Card className="min-w-0 overflow-hidden border-[var(--accent)]/40 bg-[var(--accent-soft)]">
                 <Eyebrow>Today&apos;s Sales</Eyebrow>
-                <p className="font-display text-3xl font-bold mt-2">
+                <p className="font-display text-xl sm:text-2xl font-bold mt-2 tabular-nums break-words leading-tight">
                   {formatCurrency(kpis.todayRevenue ?? 0, currency)}
                 </p>
-                <p className="text-xs text-[var(--accent)] mt-1">
+                <p className="text-xs text-[var(--accent)] mt-1 break-words tabular-nums">
                   {kpis.todaySalesCount ?? 0} unit(s) sold · Profit {formatCurrency(kpis.todayProfit ?? 0, currency)}
                 </p>
               </Card>
             )}
 
-            <Card>
+            <Card className="min-w-0 overflow-hidden">
               <Eyebrow>Low-Stock Alerts</Eyebrow>
-              <p className="font-display text-3xl font-bold mt-2 text-[var(--status-warning)]">
+              <p className="font-display text-2xl sm:text-3xl font-bold mt-2 text-[var(--status-warning)] tabular-nums">
                 {kpis.lowStockCount ?? 0}
               </p>
               <p className="text-xs text-[var(--text-muted)] mt-1">At or below threshold</p>
@@ -178,8 +190,8 @@ export function DashboardPage() {
                     <AreaChart data={salesChart}>
                       <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,128,128,0.18)" />
                       <XAxis dataKey="label" tick={{ fontSize: 11 }} />
-                      <YAxis tick={{ fontSize: 11 }} width={56} />
-                      <Tooltip />
+                      <YAxis tick={{ fontSize: 11 }} width={52} tickFormatter={formatCompactAxis} />
+                      <Tooltip formatter={(val) => formatCurrency(val, currency)} />
                       <Area
                         type="monotone"
                         dataKey="revenue"
@@ -201,8 +213,8 @@ export function DashboardPage() {
                   <BarChart data={categories}>
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(128,128,128,0.18)" />
                     <XAxis dataKey="category" tick={{ fontSize: 10 }} />
-                    <YAxis tick={{ fontSize: 10 }} width={48} />
-                    <Tooltip />
+                    <YAxis tick={{ fontSize: 10 }} width={52} tickFormatter={formatCompactAxis} />
+                    <Tooltip formatter={(val) => (isAdmin ? formatCurrency(val, currency) : val)} />
                     <Bar dataKey={isAdmin ? 'value' : 'units'} fill="var(--accent)" radius={[6, 6, 0, 0]} />
                   </BarChart>
                 </ResponsiveContainer>
