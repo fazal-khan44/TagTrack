@@ -67,13 +67,25 @@ export function AuthPage({ mode = 'login' }) {
   const [otpSending, setOtpSending] = useState(false);
   const [otpMsg, setOtpMsg] = useState('');
   const [error, setError] = useState('');
+  const [suggestForgot, setSuggestForgot] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
+
+  const openForgotPassword = () => {
+    setForgotMode(true);
+    setSuggestForgot(false);
+    setError('');
+    setOtpMsg('');
+    setOtpSent(false);
+    setFieldErrors({});
+    setForm((prev) => ({ ...prev, otp: '', password: '' }));
+  };
 
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
     setFieldErrors((prev) => ({ ...prev, [e.target.name]: undefined }));
     setError('');
+    setSuggestForgot(false);
   };
 
   const handleSendOtp = async () => {
@@ -138,7 +150,11 @@ export function AuthPage({ mode = 'login' }) {
           : '/dashboard';
       navigate(target, { replace: true });
     } catch (err) {
-      setError(err.message || 'Authentication failed');
+      const msg = err.message || 'Authentication failed';
+      setError(msg);
+      if (!isSignup && !forgotMode && /invalid|incorrect|wrong|password|credential/i.test(msg)) {
+        setSuggestForgot(true);
+      }
       if (err.details) setFieldErrors(err.details);
     } finally {
       setSubmitting(false);
@@ -206,6 +222,7 @@ export function AuthPage({ mode = 'login' }) {
                   onClick={() => {
                     setLoginRole(id);
                     setError('');
+                    setSuggestForgot(false);
                     setOtpMsg('');
                     setOtpSent(false);
                     setFieldErrors({});
@@ -225,8 +242,22 @@ export function AuthPage({ mode = 'login' }) {
           )}
 
           {error && (
-            <div className="p-3 rounded-[var(--radius-input)] bg-[var(--status-danger-bg)] text-[var(--status-danger)] text-xs font-medium">
-              {error}
+            <div className="p-3 rounded-[var(--radius-input)] bg-[var(--status-danger-bg)] text-[var(--status-danger)] text-xs font-medium space-y-2">
+              <p>{error}</p>
+              {suggestForgot && !isSignup && !forgotMode && (
+                <div className="pt-2 border-t border-[var(--status-danger)]/20 flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[var(--text-primary)] font-normal">
+                    Forgot your password? Reset it with an email OTP.
+                  </span>
+                  <button
+                    type="button"
+                    onClick={openForgotPassword}
+                    className="font-semibold text-[var(--accent)] hover:underline cursor-pointer"
+                  >
+                    Forgot password?
+                  </button>
+                </div>
+              )}
             </div>
           )}
           {otpMsg && (
@@ -375,14 +406,7 @@ export function AuthPage({ mode = 'login' }) {
                 <div className="flex justify-end pt-1.5">
                   <button
                     type="button"
-                    onClick={() => {
-                      setForgotMode(true);
-                      setError('');
-                      setOtpMsg('');
-                      setOtpSent(false);
-                      setFieldErrors({});
-                      setForm((prev) => ({ ...prev, otp: '', password: '' }));
-                    }}
+                    onClick={openForgotPassword}
                     className="text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer"
                   >
                     Forgot password?

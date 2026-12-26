@@ -23,6 +23,7 @@ export function AppShell({ children, title, subtitle, actions }) {
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   const visibleNav = navItems.filter((item) => item.roles.includes(user?.role));
   const mobileMoreHidden = new Set(['/dashboard', '/inventory', '/sell', '/sales']);
@@ -40,7 +41,14 @@ export function AppShell({ children, title, subtitle, actions }) {
     });
   };
 
-  const handleLogout = async () => {
+  const requestLogout = () => {
+    setMobileMenuOpen(false);
+    setProfileOpen(false);
+    setLogoutConfirmOpen(true);
+  };
+
+  const confirmLogout = async () => {
+    setLogoutConfirmOpen(false);
     await logout();
     navigate('/login');
   };
@@ -124,7 +132,7 @@ export function AppShell({ children, title, subtitle, actions }) {
 
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={requestLogout}
               title="Sign out"
               className={cn(
                 'min-h-[44px] flex items-center rounded-full text-sm font-medium text-[var(--text-secondary)] hover:text-[var(--status-danger)] hover:bg-[var(--status-danger-bg)] transition-colors cursor-pointer',
@@ -188,7 +196,7 @@ export function AppShell({ children, title, subtitle, actions }) {
               {user?.role === 'SUPER_ADMIN' && (
                 <button
                   type="button"
-                  onClick={handleLogout}
+                  onClick={requestLogout}
                   aria-label="Sign out"
                   className="md:hidden w-10 h-10 rounded-full flex items-center justify-center text-[var(--status-danger)] bg-[var(--status-danger-bg)] cursor-pointer shrink-0"
                 >
@@ -292,10 +300,7 @@ export function AppShell({ children, title, subtitle, actions }) {
 
           <button
             type="button"
-            onClick={() => {
-              setMobileMenuOpen(false);
-              handleLogout();
-            }}
+            onClick={requestLogout}
             className="w-full min-h-[44px] px-4 rounded-full text-sm font-medium flex items-center justify-center gap-2 bg-[var(--status-danger-bg)] text-[var(--status-danger)] cursor-pointer mt-2"
           >
             <LogOut className="w-4 h-4" />
@@ -383,15 +388,45 @@ export function AppShell({ children, title, subtitle, actions }) {
 
           <button
             type="button"
-            onClick={() => {
-              setProfileOpen(false);
-              handleLogout();
-            }}
+            onClick={requestLogout}
             className="w-full min-h-[44px] px-4 rounded-full text-sm font-medium flex items-center justify-center gap-2 bg-[var(--status-danger-bg)] text-[var(--status-danger)] cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             Sign out
           </button>
+        </div>
+      </BottomSheet>
+
+      {/* Sign-out Confirmation Warning */}
+      <BottomSheet
+        open={logoutConfirmOpen}
+        onClose={() => setLogoutConfirmOpen(false)}
+        title="Confirm Sign Out"
+      >
+        <div className="space-y-4">
+          <div className="p-4 rounded-[var(--radius-input)] bg-[var(--status-danger-bg)] border border-[var(--status-danger)]/20 text-sm text-[var(--status-danger)]">
+            <p className="font-semibold">Are you sure you want to sign out?</p>
+            <p className="text-xs mt-1 opacity-90">
+              You will be logged out of your account and will need to sign in again to continue.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => setLogoutConfirmOpen(false)}
+              className="w-full min-h-[44px] px-4 rounded-full text-sm font-medium border border-[var(--border-subtle)] bg-[var(--bg-elevated)] text-[var(--text-primary)] hover:bg-[var(--bg-pill-track)] cursor-pointer transition-colors"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={confirmLogout}
+              className="w-full min-h-[44px] px-4 rounded-full text-sm font-medium flex items-center justify-center gap-2 bg-[var(--status-danger)] text-white cursor-pointer hover:opacity-90 transition-opacity"
+            >
+              <LogOut className="w-4 h-4" />
+              Yes, Sign out
+            </button>
+          </div>
         </div>
       </BottomSheet>
     </div>
