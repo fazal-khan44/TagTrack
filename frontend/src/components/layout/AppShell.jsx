@@ -24,6 +24,7 @@ export function AppShell({ children, title, subtitle, actions }) {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
 
+  const visibleNav = navItems.filter((item) => item.roles.includes(user?.role));
   const mobileMoreHidden = new Set(['/dashboard', '/inventory', '/sell', '/sales']);
   const moreNavItems = visibleNav.filter((item) => !mobileMoreHidden.has(item.to));
 
@@ -38,8 +39,6 @@ export function AppShell({ children, title, subtitle, actions }) {
       return next;
     });
   };
-
-  const visibleNav = navItems.filter((item) => item.roles.includes(user?.role));
 
   const handleLogout = async () => {
     await logout();
