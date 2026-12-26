@@ -51,6 +51,12 @@ export function AuthPage({ mode = 'login' }) {
 
   const [form, setForm] = useState({
     shopName: '',
+    businessType: '',
+    gstNumber: '',
+    shopAddress: '',
+    city: '',
+    taxPercent: '0',
+    currency: 'INR',
     name: '',
     email: '',
     otp: '',
@@ -118,7 +124,7 @@ export function AuthPage({ mode = 'login' }) {
       }
 
       const data = isSignup
-        ? await signup(form)
+        ? await signup({ ...form, taxPercent: Number(form.taxPercent) || 0 })
         : await login({
             email: form.email,
             password: form.password,
@@ -233,7 +239,7 @@ export function AuthPage({ mode = 'login' }) {
             {isSignup && (
               <>
                 <Input
-                  label="Shop name"
+                  label="Shop name *"
                   name="shopName"
                   placeholder="e.g. Apex Electronics"
                   value={form.shopName}
@@ -241,8 +247,53 @@ export function AuthPage({ mode = 'login' }) {
                   error={fieldErrors.shopName?.[0]}
                   required
                 />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Input
+                    label="Business type *"
+                    name="businessType"
+                    placeholder="e.g. Auto Parts, Grocery"
+                    value={form.businessType}
+                    onChange={handleChange}
+                    required
+                  />
+                  <Input
+                    label="City *"
+                    name="city"
+                    placeholder="e.g. Mumbai"
+                    value={form.city}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
                 <Input
-                  label="Admin full name"
+                  label="Shop address *"
+                  name="shopAddress"
+                  placeholder="Full shop address"
+                  value={form.shopAddress}
+                  onChange={handleChange}
+                  required
+                />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <Input
+                    label="GST / Tax number (optional)"
+                    name="gstNumber"
+                    placeholder="e.g. 27ABCDE1234F1Z5"
+                    value={form.gstNumber}
+                    onChange={handleChange}
+                  />
+                  <Input
+                    label="Default Tax / GST (%)"
+                    name="taxPercent"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={form.taxPercent}
+                    onChange={handleChange}
+                  />
+                </div>
+                <Input
+                  label="Admin full name *"
                   name="name"
                   placeholder="e.g. Fazal Khan"
                   value={form.name}

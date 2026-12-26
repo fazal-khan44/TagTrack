@@ -11,12 +11,17 @@ export const createStaffSchema = z.object({
   name: z.string().trim().min(2, 'Name is required').max(100),
   email: z.string().trim().email('Valid email required').toLowerCase(),
   otp: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit email verification OTP'),
-  phone: z.string().trim().max(20).optional().default(''),
+  phone: z.string().trim().min(7, 'Staff phone number is required').max(20),
+  address: z.string().trim().min(3, 'Staff address is required').max(300),
+  designation: z.string().trim().max(60).optional().default('Sales Staff'),
   password: strongPasswordSchema,
 });
 
 export const updateStaffSchema = z.object({
   name: z.string().trim().min(2).max(100).optional(),
+  phone: z.string().trim().max(20).optional(),
+  address: z.string().trim().max(300).optional(),
+  designation: z.string().trim().max(60).optional(),
   isActive: z.boolean().optional(),
 });
 
@@ -35,6 +40,8 @@ export const listStaff = asyncHandler(async (req, res) => {
       name: u.name,
       email: u.email,
       phone: u.phone || '',
+      address: u.address || '',
+      designation: u.designation || '',
       role: u.role,
       isActive: u.isActive,
       lastLoginAt: u.lastLoginAt,
@@ -45,7 +52,7 @@ export const listStaff = asyncHandler(async (req, res) => {
 });
 
 export const createStaff = asyncHandler(async (req, res) => {
-  const { name, email, otp, phone, password } = req.body;
+  const { name, email, otp, phone, address, designation = 'Sales Staff', password } = req.body;
 
   const [sub, activeCount, existing] = await Promise.all([
     Subscription.findOne({ shopId: req.shopId }).populate('planId'),
@@ -76,6 +83,8 @@ export const createStaff = asyncHandler(async (req, res) => {
     name,
     email,
     phone: phone || undefined,
+    address: address || '',
+    designation: designation || 'Sales Staff',
     passwordHash,
     role: 'STAFF',
     isEmailVerified: true,
@@ -122,6 +131,9 @@ export const updateStaff = asyncHandler(async (req, res) => {
   }
 
   if (req.body.name !== undefined) target.name = req.body.name;
+  if (req.body.phone !== undefined) target.phone = req.body.phone || undefined;
+  if (req.body.address !== undefined) target.address = req.body.address;
+  if (req.body.designation !== undefined) target.designation = req.body.designation;
   if (req.body.isActive !== undefined) target.isActive = req.body.isActive;
   await target.save();
 

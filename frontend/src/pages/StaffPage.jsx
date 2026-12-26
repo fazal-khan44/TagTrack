@@ -15,7 +15,15 @@ import { PasswordStrengthChecklist } from './AuthPage.jsx';
 export function StaffPage() {
   const queryClient = useQueryClient();
   const [addOpen, setAddOpen] = useState(false);
-  const [form, setForm] = useState({ name: '', email: '', otp: '', phone: '', password: '' });
+  const [form, setForm] = useState({
+    name: '',
+    email: '',
+    otp: '',
+    phone: '',
+    address: '',
+    designation: 'Sales Staff',
+    password: '',
+  });
   const [otpSent, setOtpSent] = useState(false);
   const [otpSending, setOtpSending] = useState(false);
   const [otpMsg, setOtpMsg] = useState('');
@@ -57,7 +65,7 @@ export function StaffPage() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['staff'] });
       setAddOpen(false);
-      setForm({ name: '', email: '', otp: '', phone: '', password: '' });
+      setForm({ name: '', email: '', otp: '', phone: '', address: '', designation: 'Sales Staff', password: '' });
       setOtpSent(false);
       setOtpMsg('');
       setFormError('');
@@ -256,9 +264,25 @@ export function StaffPage() {
             required
           />
           <Input
-            label="Phone (optional)"
+            label="Phone number *"
+            type="tel"
+            placeholder="e.g. +91 98765 43210"
             value={form.phone}
             onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
+            required
+          />
+          <Input
+            label="Full address *"
+            placeholder="Staff residential address"
+            value={form.address}
+            onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
+            required
+          />
+          <Input
+            label="Designation / Role title"
+            placeholder="e.g. Cashier, Sales Associate"
+            value={form.designation}
+            onChange={(e) => setForm((p) => ({ ...p, designation: e.target.value }))}
           />
           <div>
             <Input

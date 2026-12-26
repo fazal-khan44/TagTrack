@@ -23,6 +23,11 @@ export const resetPasswordSchema = z.object({
 
 export const signupSchema = z.object({
   shopName: z.string().trim().min(2, 'Shop name must be at least 2 characters').max(120),
+  businessType: z.string().trim().max(80).optional().default(''),
+  gstNumber: z.string().trim().max(32).optional().default(''),
+  shopAddress: z.string().trim().max(300).optional().default(''),
+  city: z.string().trim().max(80).optional().default(''),
+  taxPercent: z.coerce.number().min(0).max(100).optional().default(0),
   name: z.string().trim().min(2, 'Your name is required').max(100),
   email: z.string().trim().email('Valid email is required').toLowerCase(),
   otp: z.string().trim().regex(/^\d{6}$/, 'Enter the 6-digit OTP sent to your email'),

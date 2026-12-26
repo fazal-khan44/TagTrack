@@ -4,14 +4,16 @@ import { useQuery } from '@tanstack/react-query';
 import { AlertTriangle, Filter, Image as ImageIcon, Package, Plus, QrCode, Search } from 'lucide-react';
 import { api } from '../lib/api.js';
 import { useAuth } from '../context/AuthContext.jsx';
-import { formatCurrency } from '../lib/utils.js';
+import { cn, formatCurrency } from '../lib/utils.js';
 import { AppShell } from '../components/layout/AppShell.jsx';
 import { Card } from '../components/ui/Card.jsx';
 import { Badge } from '../components/ui/Badge.jsx';
 import { Button } from '../components/ui/Button.jsx';
-import { Input, Select } from '../components/ui/Input.jsx';
+import { Select } from '../components/ui/Input.jsx';
 import { BottomSheet } from '../components/ui/BottomSheet.jsx';
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/States.jsx';
+import { CameraScanner } from '../components/scanner/CameraScanner.jsx';
+import { ImageCapture } from '../components/scanner/ImageCapture.jsx';
 
 export function InventoryPage() {
   const { user, shop } = useAuth();
@@ -19,11 +21,61 @@ export function InventoryPage() {
   const navigate = useNavigate();
   const currency = shop?.currency || 'INR';
 
+  const [searchMode, setSearchMode] = useState('SEARCH'); // SEARCH | BARCODE | AI
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('ALL');
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [showImages, setShowImages] = useState(true);
   const [filterOpen, setFilterOpen] = useState(false);
+  const [lookupError, setLookupError] = useState('');
+  const [lookupBusy, setLookupBusy] = useState(false);
+  const [aiMatches, setAiMatches] = useState([]);
+  const [aiLoading, setAiLoading] = useState(false);
+
+  const handleInventoryScan = async (rawCode) => {
+    setLookupBusy(true);
+    setLookupError('');
+    try {
+      const cleaned = String(rawCode || '').trim();
+      const isQr = cleaned.toUpperCase().startsWith('TT-') || cleaned.toLowerCase().startsWith('tagtrack://');
+      if (isQr) {
+        const res = await api.get(`/items/code/${encodeURIComponent(cleaned)}`);
+        const prodId = res.item?.productId?._id || res.item?.productId;
+        if (prodId) return navigate(`/inventory/${prodId}`);
+      }
+      const bcRes = await api.get(`/products/barcode/${encodeURIComponent(cleaned)}`);
+      if (bcRes.source === 'CATALOG' && bcRes.product?._id) {
+        return navigate(`/inventory/${bcRes.product._id}`);
+      }
+      setSearch(cleaned);
+      setSearchMode('SEARCH');
+      setLookupError(`No catalog product matched "${cleaned}". Showing text search results instead.`);
+    } catch (err) {
+      setLookupError(err.message);
+    } finally {
+      setLookupBusy(false);
+    }
+  };
+
+  const handleAiSearch = async (file) => {
+    setAiLoading(true);
+    setLookupError('');
+    setAiMatches([]);
+    try {
+      const fd = new FormData();
+      fd.append('image', file);
+      const res = await api.post('/ai/match-sell', fd);
+      const matches = res.matches || [];
+      setAiMatches(matches);
+      if (!matches.length) {
+        setLookupError('No matching inventory items found for that image.');
+      }
+    } catch (err) {
+      setLookupError(err.message);
+    } finally {
+      setAiLoading(false);
+    }
+  };
 
   const queryParams = new URLSearchParams();
   if (search.trim()) queryParams.set('search', search.trim());
@@ -54,6 +106,95 @@ export function InventoryPage() {
       }
     >
       <div className="space-y-4">
+        {/* Search Method Switcher — Search Only (no direct selling here) */}
+        <div className="flex gap-2 overflow-x-auto pb-1">
+          {[
+            { id: 'SEARCH', label: 'Search', icon: Search },
+            { id: 'BARCODE', label: 'QR / Barcode', icon: QrCode },
+            { id: 'AI', label: 'AI Match', isLogo: true },
+          ].map(({ id, label, icon: Icon, isLogo }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => {
+                setSearchMode(id);
+                setLookupError('');
+              }}
+              className={cn(
+                'min-h-[44px] px-4 rounded-full text-xs sm:text-sm font-medium inline-flex items-center gap-2 whitespace-nowrap shrink-0 transition-all cursor-pointer border',
+                searchMode === id
+                  ? 'bg-[var(--bg-pill-active)] text-white border-transparent'
+                  : 'bg-[var(--bg-surface)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
+              )}
+            >
+              {isLogo ? (
+                <img src="/logo.png" alt="" className="w-5 h-5 object-contain shrink-0" />
+              ) : (
+                <Icon className="w-4 h-4" />
+              )}
+              {label}
+            </button>
+          ))}
+        </div>
+
+        {lookupError && (
+          <div className="p-3 rounded-[var(--radius-input)] bg-[var(--status-danger-bg)] text-[var(--status-danger)] text-xs font-medium">
+            {lookupError}
+          </div>
+        )}
+
+        {searchMode === 'BARCODE' && (
+          <Card className="space-y-3">
+            <p className="text-xs text-[var(--text-secondary)]">
+              Scan any QR label or barcode to inspect that product in inventory (view only — use <strong>Sell / Scan</strong> to bill customers).
+            </p>
+            <CameraScanner
+              onDetected={handleInventoryScan}
+              label="Point camera at a TagTrack QR code or product barcode."
+              placeholder="Scan with USB scanner or type code / barcode"
+            />
+            {lookupBusy && <p className="text-xs text-[var(--text-muted)]">Searching inventory...</p>}
+          </Card>
+        )}
+
+        {searchMode === 'AI' && (
+          <Card className="space-y-4">
+            <p className="text-xs text-[var(--text-secondary)]">
+              Snap or upload a photo to find matching items in your inventory (tap a match to view details).
+            </p>
+            <ImageCapture onCapture={handleAiSearch} loading={aiLoading} actionLabel="Search Inventory with AI" />
+            {aiMatches.length > 0 && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                {aiMatches.map((p) => (
+                  <Card
+                    key={p._id}
+                    hover
+                    className="p-3.5 flex items-center justify-between gap-3 cursor-pointer"
+                    onClick={() => navigate(`/inventory/${p._id}`)}
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      {p.images?.[0]?.url && (
+                        <img
+                          src={p.images[0].url}
+                          alt={p.name}
+                          className="w-10 h-10 rounded-md object-cover border border-[var(--border-subtle)] shrink-0"
+                        />
+                      )}
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold truncate">{p.name}</p>
+                        <p className="text-xs text-[var(--text-muted)]">
+                          {formatCurrency(p.sellingPrice, currency)} · {p.inStockCount} in stock
+                        </p>
+                      </div>
+                    </div>
+                    <Badge tone="accent">View</Badge>
+                  </Card>
+                ))}
+              </div>
+            )}
+          </Card>
+        )}
+
         {/* Search & Filters Bar */}
         <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
           <div className="relative flex-1">

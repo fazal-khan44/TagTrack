@@ -446,7 +446,7 @@ export function SellScanPage() {
               <Eyebrow>Instant Counter</Eyebrow>
               <h2 className="font-display text-lg font-bold">Scan unit QR or product barcode</h2>
               <p className="text-xs text-[var(--text-secondary)]">
-                After scanning, choose <strong>Sell</strong>, <strong>Exchange</strong>, or <strong>Return</strong> with quantity.
+                After scanning, add items to a <strong>Bill</strong> (or process an Exchange / Return for completed sales). Items are sold only when a valid bill is generated.
               </p>
             </div>
             <CameraScanner
@@ -600,10 +600,10 @@ export function SellScanPage() {
               <p className="text-base font-bold pt-1">{selectedProduct.name || 'Product'}</p>
             </div>
 
-            {/* Action Switcher */}
+            {/* Action Switcher — direct Sell removed; items are sold only via a valid Customer Bill */}
             <div className="grid grid-cols-3 gap-2">
               {[
-                { id: 'SELL', label: 'Sell', icon: ShoppingBag, disabled: availableCount <= 0 },
+                { id: 'SELL', label: 'Add to Bill', icon: ShoppingCart, disabled: availableCount <= 0 },
                 { id: 'EXCHANGE', label: 'Exchange', icon: ArrowLeftRight, disabled: !activeSale },
                 { id: 'RETURN', label: 'Return', icon: CornerUpLeft, disabled: !activeSale || !isAdmin },
               ].map(({ id, label, icon: Icon, disabled }) => (
@@ -820,18 +820,17 @@ export function SellScanPage() {
               <Button variant="secondary" className="flex-1 min-w-[90px]" onClick={closeSheet}>
                 Cancel
               </Button>
-              {actionType === 'SELL' && (
+              {actionType === 'SELL' ? (
                 <Button
                   type="button"
-                  variant={isAdmin ? 'accent' : 'primary'}
-                  className="flex-1 min-w-[130px]"
+                  variant="accent"
+                  className="flex-1 min-w-[140px]"
                   onClick={addToBillCart}
                 >
                   <ShoppingCart className="w-4 h-4" />
                   Add to Bill
                 </Button>
-              )}
-              {(isAdmin || actionType !== 'SELL') && (
+              ) : (
                 <Button
                   type="submit"
                   variant={actionType === 'RETURN' ? 'danger' : 'primary'}
@@ -839,11 +838,7 @@ export function SellScanPage() {
                   disabled={actionType === 'EXCHANGE' && !repProduct}
                   className="flex-1 min-w-[130px]"
                 >
-                  {actionType === 'SELL'
-                    ? `Confirm Sell${Number(qty) > 1 ? ` (${qty})` : ''}`
-                    : actionType === 'EXCHANGE'
-                    ? 'Confirm Exchange'
-                    : 'Confirm Return'}
+                  {actionType === 'EXCHANGE' ? 'Confirm Exchange' : 'Confirm Return'}
                 </Button>
               )}
             </div>
@@ -900,16 +895,19 @@ export function SellScanPage() {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <Input
-              label="Customer name"
-              placeholder="Walk-in Customer"
+              label="Customer name *"
+              placeholder="e.g. Rahul Sharma"
               value={customerName}
               onChange={(e) => setCustomerName(e.target.value)}
+              required
             />
             <Input
-              label="Customer phone"
-              placeholder="Optional"
+              label="Customer phone *"
+              type="tel"
+              placeholder="e.g. +91 98765 43210"
               value={customerPhone}
               onChange={(e) => setCustomerPhone(e.target.value)}
+              required
             />
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

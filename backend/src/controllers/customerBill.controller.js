@@ -9,9 +9,9 @@ import { logAudit } from '../middleware/audit.js';
 import { isBrevoConfigured, sendEmail } from '../services/email.service.js';
 
 export const createCustomerBillSchema = z.object({
-  customerName: z.string().trim().max(120).optional().default('Walk-in Customer'),
+  customerName: z.string().trim().min(2, 'Customer name is required').max(120),
   customerEmail: z.string().trim().email('Invalid email').or(z.literal('')).optional().default(''),
-  customerPhone: z.string().trim().max(30).optional().default(''),
+  customerPhone: z.string().trim().min(7, 'Valid customer phone is required').max(30),
   paymentMethod: z.enum(['CASH', 'UPI', 'CARD', 'OTHER']).optional().default('CASH'),
   discount: z.coerce.number().min(0).optional().default(0),
   taxPercent: z.coerce.number().min(0).max(100).optional().default(0),

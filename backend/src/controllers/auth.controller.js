@@ -119,7 +119,20 @@ async function issueSessionTokens(user, req, res, familyId = null) {
 }
 
 export const signup = asyncHandler(async (req, res) => {
-  const { shopName, name, email, otp, phone, password, currency } = req.body;
+  const {
+    shopName,
+    businessType = '',
+    gstNumber = '',
+    shopAddress = '',
+    city = '',
+    taxPercent = 0,
+    name,
+    email,
+    otp,
+    phone,
+    password,
+    currency,
+  } = req.body;
   const normalizedPhone = phone ? phone.replace(/\s+/g, '') : undefined;
 
   const existingUser = await User.findOne({ email });
@@ -154,8 +167,13 @@ export const signup = asyncHandler(async (req, res) => {
   const shop = await Shop.create({
     name: shopName,
     slug: generateSlug(shopName),
+    businessType,
+    gstNumber,
+    address: shopAddress,
+    city,
     currency: currency || 'INR',
     phone: normalizedPhone || '',
+    settings: { taxPercent: Number(taxPercent) || 0 },
   });
 
   const passwordHash = await bcrypt.hash(password, 12);
@@ -164,6 +182,8 @@ export const signup = asyncHandler(async (req, res) => {
     name,
     email,
     phone: normalizedPhone,
+    address: shopAddress,
+    designation: 'Owner / Admin',
     passwordHash,
     role: 'ADMIN',
     isEmailVerified: true, // Hook real email verification token flow in production mail service

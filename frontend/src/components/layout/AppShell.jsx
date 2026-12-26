@@ -22,6 +22,10 @@ export function AppShell({ children, title, subtitle, actions }) {
   });
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+
+  const mobileMoreHidden = new Set(['/dashboard', '/inventory', '/sell', '/sales']);
+  const moreNavItems = visibleNav.filter((item) => !mobileMoreHidden.has(item.to));
 
   const toggleSidebar = () => {
     setCollapsed((prev) => {
@@ -192,12 +196,15 @@ export function AppShell({ children, title, subtitle, actions }) {
                   <LogOut className="w-4 h-4" />
                 </button>
               )}
-              <div
+              <button
+                type="button"
+                onClick={() => setProfileOpen(true)}
+                aria-label="Open profile"
                 title={`${user?.name} (${user?.role})`}
-                className="w-9 h-9 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-subtle)] flex items-center justify-center text-xs font-semibold text-[var(--text-primary)] shrink-0"
+                className="w-9 h-9 rounded-full bg-[var(--bg-elevated)] border border-[var(--border-subtle)] hover:border-[var(--accent)] flex items-center justify-center text-xs font-semibold text-[var(--text-primary)] shrink-0 cursor-pointer transition-colors"
               >
                 {(user?.name || 'U').slice(0, 1).toUpperCase()}
-              </div>
+              </button>
             </div>
           </header>
 
@@ -256,23 +263,15 @@ export function AppShell({ children, title, subtitle, actions }) {
         </nav>
       )}
 
-      {/* Phone "More" Menu Sheet — exposes ALL role-permitted pages + Sign out */}
+      {/* Phone "More" Menu Sheet — only extra pages not already in bottom nav / top bar */}
       <BottomSheet
         open={mobileMenuOpen}
         onClose={() => setMobileMenuOpen(false)}
-        title={shop?.name || 'Menu'}
+        title="More"
       >
         <div className="space-y-3">
-          <div className="flex items-center justify-between px-3 py-2.5 rounded-[var(--radius-input)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] text-xs">
-            <div className="min-w-0">
-              <p className="font-semibold text-sm truncate">{user?.name}</p>
-              <p className="text-[var(--text-muted)] truncate">{user?.email}</p>
-            </div>
-            <Badge tone="accent">{user?.role}</Badge>
-          </div>
-
           <div className="grid grid-cols-2 gap-2">
-            {visibleNav.map(({ to, label, icon: Icon }) => (
+            {moreNavItems.map(({ to, label, icon: Icon }) => (
               <NavLink
                 key={to}
                 to={to}
@@ -299,6 +298,97 @@ export function AppShell({ children, title, subtitle, actions }) {
               handleLogout();
             }}
             className="w-full min-h-[44px] px-4 rounded-full text-sm font-medium flex items-center justify-center gap-2 bg-[var(--status-danger-bg)] text-[var(--status-danger)] cursor-pointer mt-2"
+          >
+            <LogOut className="w-4 h-4" />
+            Sign out
+          </button>
+        </div>
+      </BottomSheet>
+
+      {/* Clickable Profile Sheet — Admin sees Shop Details; Staff sees Name, Address & Phone only */}
+      <BottomSheet
+        open={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        title={user?.role === 'STAFF' ? 'My Profile' : 'Account & Shop Profile'}
+      >
+        <div className="space-y-4">
+          {user?.role === 'STAFF' ? (
+            <div className="p-4 rounded-[var(--radius-input)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] space-y-3 text-sm">
+              <div>
+                <p className="text-[11px] uppercase tracking-wide text-[var(--text-muted)]">Name</p>
+                <p className="font-semibold text-[var(--text-primary)] mt-0.5">{user?.name || '—'}</p>
+              </div>
+              <div>
+                <p className="text-[11px] uppercase tracking-wide text-[var(--text-muted)]">Phone Number</p>
+                <p className="font-medium text-[var(--text-primary)] mt-0.5">{user?.phone || '—'}</p>
+              </div>
+              <div>
+                <p className="text-[11px] uppercase tracking-wide text-[var(--text-muted)]">Address</p>
+                <p className="font-medium text-[var(--text-primary)] mt-0.5">{user?.address || '—'}</p>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="p-4 rounded-[var(--radius-input)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] space-y-2.5 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-semibold text-base truncate">{user?.name || '—'}</p>
+                  <Badge tone="accent">{user?.role}</Badge>
+                </div>
+                <p className="text-xs text-[var(--text-secondary)]">{user?.email || '—'}</p>
+                {user?.phone && (
+                  <p className="text-xs text-[var(--text-secondary)]">Phone: {user.phone}</p>
+                )}
+              </div>
+
+              {shop && (
+                <div className="p-4 rounded-[var(--radius-input)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] space-y-2.5 text-xs">
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-[var(--accent)]">
+                    Shop Details
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <p className="text-[var(--text-muted)]">Shop Name</p>
+                      <p className="font-semibold text-[var(--text-primary)]">{shop.name || '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-[var(--text-muted)]">Business Type</p>
+                      <p className="font-medium text-[var(--text-primary)]">{shop.businessType || '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-[var(--text-muted)]">Shop Phone</p>
+                      <p className="font-medium text-[var(--text-primary)]">{shop.phone || '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-[var(--text-muted)]">City</p>
+                      <p className="font-medium text-[var(--text-primary)]">{shop.city || '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-[var(--text-muted)]">GST / Tax No.</p>
+                      <p className="font-medium text-[var(--text-primary)]">{shop.gstNumber || '—'}</p>
+                    </div>
+                    <div>
+                      <p className="text-[var(--text-muted)]">Currency / Tax</p>
+                      <p className="font-medium text-[var(--text-primary)]">
+                        {shop.currency || 'INR'} · {shop.settings?.taxPercent ?? 0}%
+                      </p>
+                    </div>
+                  </div>
+                  <div>
+                    <p className="text-[var(--text-muted)]">Address</p>
+                    <p className="font-medium text-[var(--text-primary)]">{shop.address || '—'}</p>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={() => {
+              setProfileOpen(false);
+              handleLogout();
+            }}
+            className="w-full min-h-[44px] px-4 rounded-full text-sm font-medium flex items-center justify-center gap-2 bg-[var(--status-danger-bg)] text-[var(--status-danger)] cursor-pointer"
           >
             <LogOut className="w-4 h-4" />
             Sign out
