@@ -73,53 +73,53 @@ export function SettingsPage() {
               disabled={!isAdmin}
               required
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="Phone"
-                value={form.phone}
-                onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
-                disabled={!isAdmin}
-              />
-              <Select
-                label="Currency"
-                value={form.currency}
-                onChange={(e) => setForm((p) => ({ ...p, currency: e.target.value }))}
-                disabled={!isAdmin}
-                options={[
-                  { value: 'INR', label: 'INR (₹)' },
-                  { value: 'USD', label: 'USD ($)' },
-                  { value: 'EUR', label: 'EUR (€)' },
-                  { value: 'GBP', label: 'GBP (£)' },
-                ]}
-              />
-            </div>
+            {isAdmin && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  label="Phone"
+                  value={form.phone}
+                  onChange={(e) => setForm((p) => ({ ...p, phone: e.target.value }))}
+                />
+                <Select
+                  label="Currency"
+                  value={form.currency}
+                  onChange={(e) => setForm((p) => ({ ...p, currency: e.target.value }))}
+                  options={[
+                    { value: 'INR', label: 'INR (₹)' },
+                    { value: 'USD', label: 'USD ($)' },
+                    { value: 'EUR', label: 'EUR (€)' },
+                    { value: 'GBP', label: 'GBP (£)' },
+                  ]}
+                />
+              </div>
+            )}
             <Input
               label="Address"
               value={form.address}
               onChange={(e) => setForm((p) => ({ ...p, address: e.target.value }))}
               disabled={!isAdmin}
             />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Input
-                label="Default low-stock alert threshold"
-                type="number"
-                min="0"
-                value={form.lowStockDefault}
-                onChange={(e) => setForm((p) => ({ ...p, lowStockDefault: e.target.value }))}
-                disabled={!isAdmin}
-              />
-              <Select
-                label="QR Label print size"
-                value={form.qrLabelSize}
-                onChange={(e) => setForm((p) => ({ ...p, qrLabelSize: e.target.value }))}
-                disabled={!isAdmin}
-                options={[
-                  { value: 'small', label: 'Small (30mm)' },
-                  { value: 'medium', label: 'Medium (50mm)' },
-                  { value: 'large', label: 'Large (70mm)' },
-                ]}
-              />
-            </div>
+            {isAdmin && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <Input
+                  label="Default low-stock alert threshold"
+                  type="number"
+                  min="0"
+                  value={form.lowStockDefault}
+                  onChange={(e) => setForm((p) => ({ ...p, lowStockDefault: e.target.value }))}
+                />
+                <Select
+                  label="QR Label print size"
+                  value={form.qrLabelSize}
+                  onChange={(e) => setForm((p) => ({ ...p, qrLabelSize: e.target.value }))}
+                  options={[
+                    { value: 'small', label: 'Small (30mm)' },
+                    { value: 'medium', label: 'Medium (50mm)' },
+                    { value: 'large', label: 'Large (70mm)' },
+                  ]}
+                />
+              </div>
+            )}
 
             {isAdmin ? (
               <Button type="submit" loading={saving}>
@@ -127,7 +127,7 @@ export function SettingsPage() {
               </Button>
             ) : (
               <p className="text-xs text-[var(--text-muted)]">
-                Only shop Admins can modify workspace settings.
+                Only shop Admins can view or modify full workspace settings.
               </p>
             )}
           </form>
