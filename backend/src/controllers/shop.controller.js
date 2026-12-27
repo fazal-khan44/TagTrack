@@ -5,6 +5,15 @@ import { logAudit } from '../middleware/audit.js';
 import { ensureDefaultPlans } from '../services/subscriptionHelper.js';
 
 export const getShop = asyncHandler(async (req, res) => {
+  if (req.auth.role === 'STAFF') {
+    return res.json({
+      shop: {
+        _id: req.shop?._id,
+        name: req.shop?.name || '',
+        address: req.shop?.address || '',
+      },
+    });
+  }
   res.json({ shop: req.shop });
 });
 

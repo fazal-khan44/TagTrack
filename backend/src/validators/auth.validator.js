@@ -53,6 +53,9 @@ export const updatePreferencesSchema = z.object({
 
 export const updateShopSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
+  businessType: z.string().trim().max(80).optional(),
+  gstNumber: z.string().trim().max(32).optional(),
+  city: z.string().trim().max(80).optional(),
   phone: z.string().trim().max(30).optional(),
   address: z.string().trim().max(300).optional(),
   currency: z.string().trim().length(3).toUpperCase().optional(),

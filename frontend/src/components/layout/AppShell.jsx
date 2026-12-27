@@ -318,13 +318,24 @@ export function AppShell({ children, title, subtitle, actions }) {
         <div className="space-y-4">
           {user?.role === 'STAFF' ? (
             <div className="p-4 rounded-[var(--radius-input)] bg-[var(--bg-elevated)] border border-[var(--border-subtle)] space-y-3 text-sm">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-[var(--text-muted)]">Name</p>
+                  <p className="font-semibold text-[var(--text-primary)] mt-0.5">{user?.name || '—'}</p>
+                </div>
+                <Badge tone="accent">STAFF</Badge>
+              </div>
               <div>
-                <p className="text-[11px] uppercase tracking-wide text-[var(--text-muted)]">Name</p>
-                <p className="font-semibold text-[var(--text-primary)] mt-0.5">{user?.name || '—'}</p>
+                <p className="text-[11px] uppercase tracking-wide text-[var(--text-muted)]">Email</p>
+                <p className="font-medium text-[var(--text-primary)] mt-0.5 break-all">{user?.email || '—'}</p>
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-wide text-[var(--text-muted)]">Phone Number</p>
                 <p className="font-medium text-[var(--text-primary)] mt-0.5">{user?.phone || '—'}</p>
+              </div>
+              <div>
+                <p className="text-[11px] uppercase tracking-wide text-[var(--text-muted)]">Designation</p>
+                <p className="font-medium text-[var(--text-primary)] mt-0.5">{user?.designation || '—'}</p>
               </div>
               <div>
                 <p className="text-[11px] uppercase tracking-wide text-[var(--text-muted)]">Address</p>
