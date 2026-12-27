@@ -82,6 +82,32 @@
   background: transparent;
 }
 
+/* Smooth infinite marquee for Landing Page strip */
+@keyframes tt-marquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.tt-marquee-track {
+  display: flex;
+  width: max-content;
+  animation: tt-marquee 28s linear infinite;
+}
+
+.tt-marquee:hover .tt-marquee-track {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tt-marquee-track {
+    animation: none;
+  }
+}
+
 @media print {
   body * {
     visibility: hidden;
